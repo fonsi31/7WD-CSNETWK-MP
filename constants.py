@@ -138,6 +138,10 @@ T_LOBBY_STALE = 6
 T_LOBBY_QUIET = 3
 T_LOBBY_TIMEOUT = 120
 
+# Stage 3: our own choices (not in the RFC) - see TEAM_GUIDE decision #20
+PING_INTERVAL = 2.0               # seconds between PINGs per channel
+RTO_MIN = 2 * T_ACK_DELAY         # never retransmit faster than a peer may delay its ACK
+
 # ---------------------------------------------------------------
 # Section 1.3 / 7.1 - Session limits and ports
 # ---------------------------------------------------------------

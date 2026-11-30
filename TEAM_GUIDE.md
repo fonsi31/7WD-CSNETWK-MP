@@ -204,6 +204,8 @@ These go into the README under "Interpretations / Deviations."
 | 16 | AGE_END shields | Cumulative total shields, not just this Age |
 | 17 | incident_id | `secrets.token_hex(8)` |
 | 18 | Skipped (document as limitations) | Special Wonder powers (Olympia A stage 2 free build, Halikarnassus discard build), Babylon B. Trading only if time allows; otherwise an unaffordable card is never offered as BUILD. |
+| 19 | Bare ACK | ACK flag + `seq = 0` + empty payload; type field = the type of the message being acknowledged. Sent immediately (within T_ACK_DELAY). |
+| 20 | RTO from RTT | PING every 2 s per channel; `srtt`/`rttvar` smoothed like TCP; `rto = srtt + 4*rttvar`, clamped to [100 ms, 3.2 s] (floor = 2 x T_ACK_DELAY). |
 
 **Decisions 10–14 must be identical on every peer** or the hands diverge. Write `engine/rng.py` once, test it, and don't touch it after that.
 

@@ -2,6 +2,7 @@
 transport.py - Section 4 & 6: UDP sockets, per-peer channels, reliability.
 """
 
+import secrets
 import select
 import socket
 import time
@@ -17,6 +18,7 @@ class Transport:
         self.my_peer_id = LOBBY_SENTINEL
         self.handler = None
         self.channels = {}
+        self.drop_rate = 0.0            # Stage 3: testing only - fraction of incoming packets to drop
 
         # Lobby socket: shared port 7777, receives broadcasts
         self.lobby_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -54,9 +56,14 @@ class Transport:
                 data, addr = sock.recvfrom(2048)
             except (ConnectionResetError, OSError):
                 continue
+            # Stage 3: simulated packet loss for testing/demo (--loss)
+            if self.drop_rate and secrets.randbelow(100) < self.drop_rate * 100:
+                vlog.log_info(f"(simulated loss) dropped packet from {addr}")
+                continue
             self._handle_datagram(data, addr)
 
         self._check_retransmits()
+        self._ping_all()                # Stage 3
 
     def _handle_datagram(self, data, addr):
         """decode one datagram and route it"""
@@ -64,7 +71,7 @@ class Transport:
         try:
             pkt = packet.decode(data)
         except packet.MalformedMessage as e:
-            vlog.log_error(f"malformed datagram for {addr}: {e}")
+            vlog.log_error(f"malformed datagram from {addr}: {e}")
             return
 
         if pkt.session_id != self.session_id:
@@ -94,7 +101,7 @@ class Transport:
                     ch.unacked.pop(seq)
                     is_deleted = True
             if is_deleted:
-                ch.rto = RTO_INIT
+                ch.rto = ch.base_rto        # Stage 3: reset to the RTT-based value
             while ch.queue and len(ch.unacked) < SEND_WINDOW:
                 msg_type, payload = ch.queue.pop(0)
                 self.send(ch.peer_id, msg_type, payload)
@@ -105,6 +112,8 @@ class Transport:
 
         # 3. Unreliable types (PING/PONG/DISCONNECT): deliver correctly no ACK
         if pkt.msg_type in UNRELIABLE:
+            if pkt.msg_type in (PING, PONG):          # Stage 3
+                self._handle_ping_pong(ch, pkt)
             self._deliver(pkt, addr)
             return
 
@@ -201,11 +210,54 @@ class Transport:
         self._raw_send(ch, msg_type, seq, 0, payload)
 
     def broadcast(self, msg_type, payload):
+        """Section 4 broadcast = one directed send per peer."""
         for peer_id in list(self.channels):
             self.send(peer_id, msg_type, payload)
 
     def _send_bare_ack(self, ch, msg_type):
+        """Bare ACK: seq 0, ACK flag, empty payload (team decision #19)."""
         self._raw_send(ch, msg_type, 0, FLAG_ACK, {})
+
+    # -------- Stage 3: PING/PONG, RTT and RTO (Section 10) --------
+
+    def ping(self, peer_id):
+        """Send a PING carrying our current time in ms."""
+        now_ms = int(time.monotonic() * 1000)
+        self.send(peer_id, PING, {"sent_at_ms": now_ms})
+
+    def _ping_all(self):
+        """Send a PING to every live channel every PING_INTERVAL seconds."""
+        now = time.monotonic()
+        for ch in self.channels.values():
+            if not ch.failed and now - ch.last_ping >= PING_INTERVAL:
+                ch.last_ping = now
+                self.ping(ch.peer_id)
+
+    def _handle_ping_pong(self, ch, pkt):
+        """Answer PINGs immediately; use PONGs to update RTT and RTO."""
+        if pkt.msg_type == PING:
+            sent = pkt.payload.get("sent_at_ms")
+            if isinstance(sent, int):
+                self.send(ch.peer_id, PONG, {"echo_sent_at_ms": sent})
+        elif pkt.msg_type == PONG:
+            echo = pkt.payload.get("echo_sent_at_ms")
+            if not isinstance(echo, int):
+                return
+            rtt = (time.monotonic() * 1000 - echo) / 1000       # seconds
+            if rtt < 0:
+                return
+            if ch.srtt is None:                                   # first sample
+                ch.srtt = rtt
+                ch.rttvar = rtt / 2
+            else:                                                 # TCP-style smoothing
+                ch.rttvar = 0.75 * ch.rttvar + 0.25 * abs(ch.srtt - rtt)
+                ch.srtt = 0.875 * ch.srtt + 0.125 * rtt
+            ch.base_rto = min(max(ch.srtt + 4 * ch.rttvar, RTO_MIN), RTO_MAX)
+
+    def rtt(self, peer_id):
+        """Smoothed RTT to a peer in seconds, or None if not measured yet."""
+        ch = self.channels.get(peer_id)
+        return ch.srtt if ch else None
             
 class Channel:
     """Section 6: per-peer reliable channel state."""
@@ -214,8 +266,49 @@ class Channel:
         self.addr = addr
         self.next_seq = 1
         self.unacked = {}
-        self.rto = RTO_INIT
+        self.srtt = None             # Stage 3: smoothed RTT (s), None until first PONG
+        self.rttvar = 0.0            # Stage 3: RTT variation
+        self.base_rto = RTO_INIT     # Stage 3: what rto resets to after an ACK
+        self.last_ping = 0.0         # Stage 3
+        self.rto = self.base_rto
         self.expected = 1
         self.buffer = {}
         self.queue = []
         self.failed = False
+
+
+if __name__ == "__main__":
+    # Run: python transport.py   (two peers in one process, over localhost)
+    vlog.set_verbose(True)
+    sid = packet.make_session_id("transport-test")
+    a, b = Transport(sid), Transport(sid)
+    a.set_peer_id(1)
+    b.set_peer_id(2)
+    a.add_peer(2, ("127.0.0.1", b.game_port))
+    b.add_peer(1, ("127.0.0.1", a.game_port))
+
+    # Stage 2: 10 reliable messages with 20% loss both ways
+    got = []
+    a.set_handler(lambda s, mt, pl, addr: None)
+    b.set_handler(lambda s, mt, pl, addr: got.append(pl["n"]) if mt == GROUP_MESSAGE else None)
+    a.drop_rate = b.drop_rate = 0.2
+    for i in range(10):
+        a.send(2, GROUP_MESSAGE, {"text": f"msg {i}", "n": i})
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline and len(got) < 10:
+        a.poll(0.01)
+        b.poll(0.01)
+    print("received:", got)
+    assert got == list(range(10)), "lost or out of order!"
+    print("STAGE 2 PASS")
+
+    # Stage 3: RTT measured via PING/PONG
+    a.drop_rate = b.drop_rate = 0.0
+    end = time.monotonic() + 5
+    while time.monotonic() < end:
+        a.poll(0.01)
+        b.poll(0.01)
+    ch = a.channels[2]
+    print(f"RTT to peer 2: {ch.srtt * 1000:.2f} ms, RTO: {ch.base_rto * 1000:.0f} ms")
+    assert ch.srtt is not None and RTO_MIN <= ch.base_rto <= RTO_MAX
+    print("STAGE 3 PASS")
