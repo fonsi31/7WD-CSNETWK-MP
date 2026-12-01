@@ -1,10 +1,10 @@
 """
-engine - the pure game engine for 7WD (no sockets, no logging, no I/O).
+engine - just the pure game logic for 7WD (no sockets, logging, or I/O stuff here).
 
-session.py talks to the engine only through the names exported here. Run the
-self-tests from the project root, one module at a time:
-    python -m engine.cards   (also: rng, tableau, trade, rules, scoring)
-Regenerate cards.json from the spreadsheet with:
+session.py only interacts with the engine through whatever is exported below. you can run the
+self-tests from the project root one module at a time like this:
+    python -m engine.cards   (works for: rng, tableau, trade, rules, scoring too)
+if you need to regenerate cards.json from the spreadsheet, just run:
     python -m engine.make_cards Card_Database_7WD.xlsx
 """
 

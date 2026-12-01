@@ -1,70 +1,70 @@
 """
-engine/rng.py - deterministic PRNG and seed-derived orderings (RFC Decisions 6-13).
+engine/rng.py - deterministic PRNG and seed-derived orderings
 
-Every peer must derive byte-identical results from the shared seed, so do not
-change anything in this file after the group has tested it.
-Never import `random` anywhere in this project.
-Run the self-test from the project root:  python -m engine.rng
+every peer has to get the exact same byte-for-byte results from the shared seed, so don't
+touch anything in this file once the group has tested it.
+never import `random` anywhere in this project.
+run the self-test from the project root with:  python -m engine.rng
 """
 
 import hashlib
 
 from . import cards
 
-COUNTER_BYTES = 4              # Decision 10: counter is 4 bytes, big-endian
-WORD_BYTES = 8                 # Decision 10: first 8 bytes of the hash
-AGE_TAG = b"AGE"               # Decision 11
+COUNTER_BYTES = 4              # counter is 4 bytes, big-endian
+WORD_BYTES = 8                 # grabs the first 8 bytes of the hash
+AGE_TAG = b"AGE"               #
 
 
 def sha256(data):
-    """Return the raw 32-byte SHA-256 of data."""
+    """gives back the raw 32-byte SHA-256 hash of data."""
     return hashlib.sha256(data).digest()
 
 
 class Prng:
-    """Decision 10: SHA-256 counter-mode generator seeded by a stream seed."""
+    """a SHA-256 counter-mode generator seeded by a stream seed."""
 
     def __init__(self, stream_seed):
-        """Start a stream at counter 0."""
+        """starts up a stream with the counter at 0."""
         self.stream_seed = stream_seed
         self.counter = 0
 
     def next_u64(self):
-        """Return the next 64-bit unsigned integer and advance the counter."""
+        """spits out the next 64-bit unsigned int and bumps the counter."""
         block = sha256(self.stream_seed + self.counter.to_bytes(COUNTER_BYTES, "big"))
         self.counter += 1
         return int.from_bytes(block[:WORD_BYTES], "big")
 
     def shuffle(self, items):
-        """Decision 13: in-place Fisher-Yates, j = next_u64() % (i + 1)."""
+        """does an in-place Fisher-Yates shuffle using j = next_u64() % (i + 1)."""
         for i in range(len(items) - 1, 0, -1):
             j = self.next_u64() % (i + 1)
             items[i], items[j] = items[j], items[i]
 
 
 def age_stream(seed, age):
-    """Decision 11: the PRNG stream for one Age, SHA256(seed + b'AGE' + age)."""
+    """sets up the PRNG stream for a single Age using SHA256(seed + b'AGE' + age)."""
     return Prng(sha256(seed + AGE_TAG + bytes([age])))
 
 
 def ring_order(seed, peer_ids):
-    """Decision 6: peer_ids sorted by SHA256(seed + peer_id); index = seat."""
+    """sorts peer_ids by SHA256(seed + peer_id) so the index becomes their seat."""
     return sorted(peer_ids, key=lambda peer_id: sha256(seed + bytes([peer_id])))
 
 
 def _sorted_by_name_hash(seed, names):
-    """Sort names by SHA256(seed + utf-8 name), ascending (Decisions 7 and 9)."""
+    """sorts names in ascending order by SHA256(seed + utf-8 name) (Decisions 7 and 9)."""
     return sorted(names, key=lambda name: sha256(seed + name.encode("utf-8")))
 
 
 def assign_boards(seed, k):
-    """Decision 7/8: seat i gets the i-th hash-sorted board, side A only."""
+    """gives seat i the i-th board from the hash-sorted list, strictly on side A."""
     names = _sorted_by_name_hash(seed, cards.board_names())
     return [(names[seat], cards.BOARD_SIDE) for seat in range(k)]
 
 
 def select_guilds(seed, k):
-    """Decision 9: the first k + 2 guilds in hash-sorted order."""
+    """picks the first k + 2 guilds from the hash-sorted list."""
     return _sorted_by_name_hash(seed, cards.guild_names())[:k + 2]
 
 

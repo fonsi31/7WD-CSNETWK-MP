@@ -1,9 +1,9 @@
 """
-engine/tableau.py - read-only views of one seat's board: neighbors, effects, shields.
+engine/tableau.py - read-only helpers for checking a seat's board: neighbors, effects, and shields.
 
-Seats are ring positions 0..k-1 (NOT peer_ids). Left = seat - 1, right = seat + 1
-(mod k), skipping dead seats. Nothing here mutates state.
-Run the self-test from the project root:  python -m engine.tableau
+seats use ring positions 0..k-1 (NOT peer_ids). left = seat - 1, right = seat + 1
+(mod k), skipping over any dead seats. nothing in here mutates the game state.
+run the self-test from the project root with:  python -m engine.tableau
 """
 
 from . import cards
@@ -11,10 +11,10 @@ from . import cards
 
 
 def neighbors(state, seat):
-    """Return (left_seat, right_seat) skipping dead seats; None if there is none.
+    """gives back (left_seat, right_seat) while skipping dead seats, or None if nobody's there.
 
-    With only two live seats the single opponent is the left neighbor and the
-    right neighbor is None, so nothing is double counted.
+    if there are only two live seats left, that single opponent counts as the left neighbor and
+    the right neighbor is None so nothing gets double-counted.
     """
     k = state["k"]
     found = []
@@ -31,31 +31,31 @@ def neighbors(state, seat):
 
 
 def neighbor(state, seat, side):
-    """Return the seat on side ('LEFT' or 'RIGHT') of seat, or None."""
+    """returns whichever seat is on the given side ('LEFT' or 'RIGHT') of this seat, or None."""
     left, right = neighbors(state, seat)
     return left if side == cards.LEFT else right
 
 
 def built_cards(state, seat):
-    """Return the card info dicts of everything seat has built."""
+    """grabs the full card info dicts for everything this seat has built so far."""
     return [cards.load_cards()[name] for name in state["seats"][seat]["built"]]
 
 
 def built_stages(state, seat):
-    """Return the stage dicts (cost/effects) of the wonder stages seat has built."""
+    """grabs the stage dicts (cost and effects) for all the wonder stages this seat has finished."""
     info = state["seats"][seat]
     side = cards.board_side(info["board"], info["side"])
     return side["stages"][:info["stages_built"]]
 
 
 def board_start(state, seat):
-    """Return the resource printed on seat's wonder board."""
+    """gets the starting resource printed on this seat's wonder board."""
     info = state["seats"][seat]
     return cards.board_side(info["board"], info["side"])["start"]
 
 
 def iter_effects(state, seat):
-    """Yield every effect from seat's built cards and built wonder stages."""
+    """yields every single effect from this seat's built cards and completed wonder stages."""
     for card in built_cards(state, seat):
         yield from card["effects"]
     for stage in built_stages(state, seat):
@@ -63,7 +63,7 @@ def iter_effects(state, seat):
 
 
 def count_one(state, seat, effect):
-    """Count what a per_count effect counts on ONE seat's board."""
+    """counts whatever a per_count effect is looking for on just ONE seat's board."""
     what = effect["what"]
     if what == "STAGE":
         return state["seats"][seat]["stages_built"]
@@ -73,7 +73,7 @@ def count_one(state, seat, effect):
 
 
 def count_matching(state, seat, effect):
-    """Count what a per_count effect counts over all scopes it names, for seat."""
+    """counts what a per_count effect matches across every scope it targets for this seat."""
     total = 0
     for scope in effect["scope"]:
         target = seat if scope == cards.SELF else neighbor(state, seat, scope)
@@ -83,16 +83,16 @@ def count_matching(state, seat, effect):
 
 
 def shields(state, seat):
-    """Total military shields on seat's built cards and wonder stages."""
+    """adds up all the military shields across this seat's built cards and wonder stages."""
     return sum(e["amount"] for e in iter_effects(state, seat) if e["type"] == "shields")
 
 
 def producers(state, seat, sellable_only=False):
-    """Return seat's production as a list of producers.
+    """returns this seat's resource production as a list of producers.
 
-    A producer is a list of alternatives; each alternative is {resource: amount}.
-    A fixed producer has one alternative, a choice producer ("1 of: Ore, Clay")
-    has several. sellable_only drops Caravansery/Forum/wonder-stage production.
+    each producer is a list of alternatives, where each alternative is {resource: amount}.
+    a fixed producer just has one option, while a choice producer (like "1 of: Ore, Clay")
+    has a few. setting sellable_only=True filters out Caravansery, Forum, and wonder-stage production.
     """
     result = [[{board_start(state, seat): 1}]]
     for effect in iter_effects(state, seat):
@@ -106,7 +106,7 @@ def producers(state, seat, sellable_only=False):
 
 if __name__ == "__main__":
     def make(live, k=4):
-        """Build a minimal fake state for tests."""
+        """spins up a minimal fake game state for testing."""
         seats = [{"board": "Gizah", "side": "A", "coins": 3, "built": [],
                   "stages_built": 0, "military_tokens": []} for _ in range(k)]
         return {"k": k, "live": live, "seats": seats}
