@@ -26,7 +26,7 @@ from constants import DEFAULT_BROADCAST_ADDR, LOBBY_SENTINEL
 
 # RFC default T_TURN_TIMEOUT is 8 s, too short for a human choosing a card.
 # Timers are SHOULD-configurable (Section 10); ALL peers must use the same value
-# (TEAM_GUIDE decision #29).
+# (README Section 6, #25).
 DEFAULT_TURN_TIMEOUT = 60.0
 from lobby import Lobby
 from session import Session, auto_player

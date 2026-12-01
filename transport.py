@@ -215,7 +215,7 @@ class Transport:
             self.send(peer_id, msg_type, payload)
 
     def _send_bare_ack(self, ch, msg_type):
-        """Bare ACK: seq 0, ACK flag, empty payload (team decision #19)."""
+        """Bare ACK: seq 0, ACK flag, empty payload (README Section 6, #18)."""
         self._raw_send(ch, msg_type, 0, FLAG_ACK, {})
 
     # -------- Stage 3: PING/PONG, RTT and RTO (Section 10) --------

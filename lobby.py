@@ -4,7 +4,7 @@ lobby.py - Section 7.1 to 7.4: discover players and agree on a game roster.
 This module does not create sockets. It uses the Transport object supplied
 by peer.py to broadcast lobby messages.
 
-Interop notes (see TEAM_GUIDE / README):
+Interop notes (see README Section 6):
 - Any peer's LOBBY_START_VOTE is accepted ("this is not an election", 7.4).
   We only *propose* when we hold the lowest lobby_peer_id, to keep traffic low.
 - LOBBY_START_ACK only requires participants_hash (8.3). We also send our
