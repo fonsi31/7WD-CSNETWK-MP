@@ -213,6 +213,7 @@ These go into the README under "Interpretations / Deviations."
 | 25 | DISCONNECT about another peer | After mesh consensus we broadcast DISCONNECT with an extra `offending_peer` field. A DISCONNECT *without* it means "the sender is leaving". |
 | 26 | Turn timeout | `--turn-timeout` (RFC default 8 s; use ~60 s with humans). A human who has not picked 1 s before the deadline gets an automatic pick, so they never miss their own barrier. |
 | 27 | Missed Draft Turn barrier | First miss: wait one more window. Second consecutive miss: DISCONNECTED (11.3). Seed/ring/score barriers: one miss = DISCONNECTED. |
+| 29 | Turn timeout default | `--turn-timeout` defaults to 60 s (RFC default 8 s is too short for humans; timers are SHOULD-configurable, Section 10). **Every peer must use the same value**, since it is how long OTHERS wait for you. |
 | 28 | Who sent a START_ACK | The header says 0xFFFF, so we add our `lobby_peer_id` to the ACK (extra field). For clients that do not, we match the source address against advertised game addresses. |
 
 **Decisions 10–14 must be identical on every peer** or the hands diverge. Write `engine/rng.py` once, test it, and don't touch it after that.

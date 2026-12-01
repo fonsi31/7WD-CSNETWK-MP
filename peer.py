@@ -22,7 +22,12 @@ import time
 
 import packet
 import vlog
-from constants import DEFAULT_BROADCAST_ADDR, LOBBY_SENTINEL, T_TURN_TIMEOUT
+from constants import DEFAULT_BROADCAST_ADDR, LOBBY_SENTINEL
+
+# RFC default T_TURN_TIMEOUT is 8 s, too short for a human choosing a card.
+# Timers are SHOULD-configurable (Section 10); ALL peers must use the same value
+# (TEAM_GUIDE decision #29).
+DEFAULT_TURN_TIMEOUT = 60.0
 from lobby import Lobby
 from session import Session, auto_player
 from transport import Transport
@@ -43,8 +48,9 @@ def get_arguments():
                         help="Let a simple bot play this peer's cards (for testing).")
     parser.add_argument("--loss", type=float, default=0.0,
                         help="Simulate packet loss, e.g. 0.2 drops 20%% of incoming packets.")
-    parser.add_argument("--turn-timeout", type=float, default=T_TURN_TIMEOUT,
-                        help="Seconds per Draft Turn barrier (RFC default 8; use ~60 with humans).")
+    parser.add_argument("--turn-timeout", type=float, default=DEFAULT_TURN_TIMEOUT,
+                        help="Seconds per Draft Turn barrier (default 60; RFC default is 8). "
+                             "Every peer must use the same value.")
     return parser.parse_args()
 
 

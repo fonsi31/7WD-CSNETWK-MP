@@ -246,7 +246,7 @@ class Session:
 
     def on_message(self, sender, msg_type, payload, addr):
         """Transport handler: validate, then store / react. Never crashes on bad input."""
-        if sender == LOBBY_SENTINEL or sender not in self.live:
+        if sender == LOBBY_SENTINEL or sender not in self.live or self.finished:
             return
         try:
             self._dispatch(sender, msg_type, payload)
