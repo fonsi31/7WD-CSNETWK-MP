@@ -206,6 +206,14 @@ These go into the README under "Interpretations / Deviations."
 | 18 | Skipped (document as limitations) | Special Wonder powers (Olympia A stage 2 free build, Halikarnassus discard build), Babylon B. Trading only if time allows; otherwise an unaffordable card is never offered as BUILD. |
 | 19 | Bare ACK | ACK flag + `seq = 0` + empty payload; type field = the type of the message being acknowledged. Sent immediately (within T_ACK_DELAY). |
 | 20 | RTO from RTT | PING every 2 s per channel; `srtt`/`rttvar` smoothed like TCP; `rto = srtt + 4*rttvar`, clamped to [100 ms, 3.2 s] (floor = 2 x T_ACK_DELAY). |
+| 21 | `cost_paid` on the wire | `coins` = the card's printed coin cost (to the bank). Trade coins are not sent separately: every peer derives them from `resources_bought` x the BUYER's price (7.9). Session translates to the engine's `{bank,left,right}`. |
+| 22 | Zero-cost BUILD check (7.8 step 5) | Read literally, the RFC would flag free cards (e.g. Lumber Yard) as violations. We let the engine check legality: a zero-cost BUILD is legal if it is chain-free, has no cost, or is fully covered by own production. |
+| 23 | Illegal ACTION_ANNOUNCE | Broadcast ERROR `MALFORMED_MESSAGE` (no closer code exists) and every peer applies a DISCARD for that seat instead, so honest peers stay in sync. |
+| 24 | ERROR `offending_peer` before seats exist | Seats only exist after the seed. Before that we send the offender's peer_id. |
+| 25 | DISCONNECT about another peer | After mesh consensus we broadcast DISCONNECT with an extra `offending_peer` field. A DISCONNECT *without* it means "the sender is leaving". |
+| 26 | Turn timeout | `--turn-timeout` (RFC default 8 s; use ~60 s with humans). A human who has not picked 1 s before the deadline gets an automatic pick, so they never miss their own barrier. |
+| 27 | Missed Draft Turn barrier | First miss: wait one more window. Second consecutive miss: DISCONNECTED (11.3). Seed/ring/score barriers: one miss = DISCONNECTED. |
+| 28 | Who sent a START_ACK | The header says 0xFFFF, so we add our `lobby_peer_id` to the ACK (extra field). For clients that do not, we match the source address against advertised game addresses. |
 
 **Decisions 10–14 must be identical on every peer** or the hands diverge. Write `engine/rng.py` once, test it, and don't touch it after that.
 
