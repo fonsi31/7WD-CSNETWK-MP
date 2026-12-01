@@ -248,7 +248,7 @@ The RFC leaves these points open. Every peer must agree on them, so they are doc
 
 # 10. AI Usage
 
-We used **Claude (Anthropic)** throughout the project. The course allows AI assistance if every use is disclosed and all AI-produced code is reviewed, tested and understood by the group. Below is exactly what it was used for.
+We used **Claude (Anthropic)** throughout the project, and Drake De Guzman also used **ChatGPT (OpenAI)** for the lobby. The course allows AI assistance if every use is disclosed and all AI-produced code is reviewed, tested and understood by the group. Below is exactly what it was used for.
 
 | Part | Who wrote it | How AI was used |
 |---|---|---|
@@ -260,12 +260,12 @@ We used **Claude (Anthropic)** throughout the project. The course allows AI assi
 | `transport.py`: sockets, lobby broadcast, reliable channels (seq/ACK, retransmission, window, dedup, ordering) | Alfonso Cauilan | Written from a skeleton provided by Claude; Claude reviewed each stage and pointed out bugs, which Alfonso Cauilan fixed; Claude ran the packet-loss tests |
 | `transport.py`: PING/PONG and RTT-based RTO | Claude | Written by Claude; reviewed and tested by Alfonso Cauilan |
 | `engine/` (cards, PRNG, rules, trading, scoring) | Claude, via Zach Baun | Generated with Claude from the team guide and the card spreadsheet; reviewed and self-tested by Zach Baun |
-| `lobby.py` | Drake De Guzman | Claude reviewed it, then fixed interoperability issues (vote/ACK formats), implemented the T_LOBBY_TIMEOUT forced-vote rule, and added tests |
+| `lobby.py` | Drake De Guzman, with ChatGPT | Drake used **ChatGPT** to help write the first version; Claude then reviewed it, fixed interoperability issues (vote/ACK formats), implemented the T_LOBBY_TIMEOUT forced-vote rule, and added tests |
 | `session.py` | Claude | Written by Claude from the RFC and the team guide; reviewed and tested by the team on Windows (single-machine and multi-peer games) |
 | `peer.py` | Drake De Guzman (argument parsing), Claude (main loop and commands) | — |
 | Testing | Team + Claude | Claude wrote and ran simulated tests (3–7 players, packet loss, crashes, quorum loss, ignored trade requests); the team ran real games on Windows |
 | README | Claude, completed by the team | Drafted by Claude; the team filled in names, the work matrix and test results, and checked this section for accuracy |
 
-[Add any other AI tools any member used, e.g. GitHub Copilot or ChatGPT, and what for.]
+**Tools used:** Claude (Anthropic), by all members; ChatGPT (OpenAI), by Drake De Guzman for `lobby.py`.
 
 **How we verified AI-generated work.** Every file has a runnable self-test, and every AI-written change was run before it was committed. We tested complete games with every peer reaching identical final scores, under simulated packet loss and with crashed peers. Before the demo, each member walks the others through the code they did not write, so that every member can explain any part of the submission.

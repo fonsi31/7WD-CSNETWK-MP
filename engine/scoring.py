@@ -1,17 +1,17 @@
 """
-engine/scoring.py - final scoring in the seven categories of Section 7.11.
+engine/scoring.py - calculates end-of-game scores across the seven categories from Section 7.11.
 
-score() returns the same dict on every peer for the same state, which is what
-SCORE_REPORT cross-checking relies on. Pure functions only.
-Run the self-test from the project root:  python -m engine.scoring
+score() gives back the exact same dict on every peer for a given state, which is what
+SCORE_REPORT cross-checking depends on. pure functions only here.
+run the self-test from the project root with:  python -m engine.scoring
 """
 
 from itertools import product
 
 from . import cards, tableau
 
-COINS_PER_VP = 3               # treasury: 1 VP per 3 coins, rounded down
-SCIENCE_SET_BONUS = 7          # 7 VP per complete Compass+Tablet+Gear set
+COINS_PER_VP = 3               # treasury: 1 VP for every 3 coins, rounded down
+SCIENCE_SET_BONUS = 7          # 7 bonus VP for each full Compass+Tablet+Gear set
 
 CATEGORY_OF_COLOR = {cards.BLUE: "civilian", cards.YELLOW: "commercial",
                      cards.PURPLE: "guilds"}
@@ -20,7 +20,7 @@ CATEGORIES = ("military", "treasury", "wonder", "civilian",
 
 
 def _effect_vp(state, seat, effect):
-    """Victory points one effect is worth right now (0 for effects without VP)."""
+    """returns how many victory points an effect is worth right now (0 if it doesn't give VP)."""
     if effect["type"] == "vp":
         return effect["amount"]
     if effect["type"] == "per_count" and effect["vp"]:
@@ -29,12 +29,12 @@ def _effect_vp(state, seat, effect):
 
 
 def _science_points(compass, tablet, gear):
-    """Section 7.11: each symbol count squared, plus a bonus per complete set."""
+    """Section 7.11: squares each symbol count and adds the bonus for every complete set."""
     return compass ** 2 + tablet ** 2 + gear ** 2 + SCIENCE_SET_BONUS * min(compass, tablet, gear)
 
 
 def scientific(state, seat):
-    """Science score with wildcard symbols assigned to maximize the total."""
+    """calculates the science score while assigning any wildcard symbols to maximize the total."""
     counts = {symbol: 0 for symbol in cards.SCIENCE_SYMBOLS}
     wildcards = 0
     for effect in tableau.iter_effects(state, seat):
@@ -57,7 +57,7 @@ def scientific(state, seat):
 
 
 def _card_vp_by_category(state, seat):
-    """Sum card VP per category (civilian / commercial / guilds) for seat."""
+    """adds up card VPs grouped by category (civilian, commercial, and guilds) for a seat."""
     totals = {"civilian": 0, "commercial": 0, "guilds": 0}
     for card in tableau.built_cards(state, seat):
         category = CATEGORY_OF_COLOR.get(card["color"])
@@ -67,7 +67,7 @@ def _card_vp_by_category(state, seat):
 
 
 def score(state, seat):
-    """Return seat's score: the seven categories plus "total"."""
+    """returns a seat's score breakdown across all seven categories plus their "total"."""
     info = state["seats"][seat]
     by_card = _card_vp_by_category(state, seat)
     result = {
@@ -86,20 +86,20 @@ def score(state, seat):
 
 
 def score_all(state):
-    """Return score(state, seat) for every seat, indexed by seat."""
+    """returns score(state, seat) for every seat in the game, indexed by seat."""
     return [score(state, seat) for seat in range(state["k"])]
 
 
 def rank_seats(state, scores):
-    """Seats ordered best first: total VP, then coins, then lowest seat (display order only)."""
+    """sorts seats from best to worst: total VP, then coins, then lowest seat index (for display only)."""
     return sorted(range(state["k"]),
                   key=lambda s: (-scores[s]["total"], -state["seats"][s]["coins"], s))
 
 
 def winners(state, scores):
-    """Seats tied for first on (total VP, coins); several seats means a shared win."""
+    """finds the seat(s) tied for first on (total VP, coins); multiple seats means a shared victory."""
     def key(seat):
-        """Tie-break key: total VP, then coins."""
+        """tie-breaker key: checks total VP first, then remaining coins."""
         return (scores[seat]["total"], state["seats"][seat]["coins"])
     best = max(key(seat) for seat in range(state["k"]))
     return [seat for seat in range(state["k"]) if key(seat) == best]
@@ -107,7 +107,7 @@ def winners(state, scores):
 
 if __name__ == "__main__":
     def make(built, coins=0, stages=None, tokens=None):
-        """Build a minimal fake ring state of Gizah boards; built[i] = cards of seat i."""
+        """builds a barebones fake ring state using Gizah boards; built[i] holds seat i's cards."""
         stages, tokens = stages or {}, tokens or {}
         seats = [{"board": "Gizah", "side": "A", "coins": coins.get(i, 0) if isinstance(coins, dict) else coins,
                   "built": built[i], "stages_built": stages.get(i, 0),
@@ -118,7 +118,7 @@ if __name__ == "__main__":
     sci = lambda cards_built: scientific(make([cards_built, [], []]), 0)
     assert sci(["Apothecary", "Scriptorium", "Workshop"]) == 3 + 7
     assert sci(["Apothecary", "Dispensary"]) == 4
-    assert sci(["Scientists Guild", "Apothecary", "Scriptorium"]) == 10  # wild -> Gear: 1+1+1 + 7
+    assert sci(["Scientists Guild", "Apothecary", "Scriptorium"]) == 10  # wildcard becomes Gear: 1+1+1 + 7
     assert sci(["Scientists Guild"]) == 1
     assert sci(["Scientists Guild", "Apothecary", "Dispensary", "Observatory"]) == 13
     assert sci([]) == 0
@@ -132,8 +132,8 @@ if __name__ == "__main__":
     mine = score(state, 0)
     assert mine == {"military": 3, "treasury": 2, "wonder": 8, "civilian": 5,
                     "scientific": 0, "commercial": 2, "guilds": 0, "total": 20}, mine
-    # seat 1 neighbors are seat 0 (left) and seat 2 (right)
-    # Workers: brown on neighbors = 2 + 1 = 3; Strategists: defeat tokens = 1 (seat 0) + 0 (seat 2)
+    # seat 1's neighbors are seat 0 (left) and seat 2 (right)
+    # Workers: brown cards on neighbors = 2 + 1 = 3; Strategists: defeat tokens = 1 (seat 0) + 0 (seat 2)
     other = score(state, 1)
     assert other["guilds"] == 3 + 1 and other["military"] == -2 and other["treasury"] == 2
     assert other["total"] == 4 - 2 + 2
@@ -143,7 +143,7 @@ if __name__ == "__main__":
     assert rank_seats(state, scores)[0] == 0 and winners(state, scores) == [0]
     tie = [dict(scores[0]), dict(scores[1]), dict(scores[2])]
     tie[1]["total"] = tie[0]["total"]
-    assert winners(state, tie) == [0, 1]            # equal total and equal coins: shared
+    assert winners(state, tie) == [0, 1]            # same total and same coins: shared win
     state["seats"][1]["coins"] = 9
     assert winners(state, tie) == [1] and rank_seats(state, tie)[0] == 1
     print("scoring.py: all tests passed")

@@ -276,7 +276,7 @@ class Session:
         elif mt == AGE_END:
             if not is_int(p["age"]) or not is_int(p["shields"]) or p["age"] not in AGES:
                 raise ValueError("age/shields must be integers")
-            if self.state is None or p["age"] < self.age:
+            if self.state is None or p["age"] != self.age:
                 self._error(ERR_OUT_OF_PHASE, sender, f"AGE_END for age {p['age']}")
                 return
             self.age_ends.setdefault(p["age"], {})[sender] = p["shields"]

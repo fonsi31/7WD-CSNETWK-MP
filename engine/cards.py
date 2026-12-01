@@ -1,9 +1,9 @@
 """
-engine/cards.py - loads engine/cards.json (generated from Card_Database_7WD.xlsx).
+engine/cards.py - loads up engine/cards.json (which gets generated from Card_Database_7WD.xlsx).
 
-Pure data access: no sockets, no randomness. Loaded dicts are shared and cached,
-so callers must treat them as read-only.
-Run the self-test from the project root:  python -m engine.cards
+this is purely for data access—no sockets or randomness here. the loaded dicts are shared and cached,
+so make sure callers treat them as read-only.
+you can run the self-test from the project root with:  python -m engine.cards
 """
 
 import json
@@ -14,7 +14,7 @@ from constants import AGES, MIN_PLAYERS, MAX_PLAYERS, RESOURCES
 
 CARDS_PATH = os.path.join(os.path.dirname(__file__), "cards.json")
 
-# Card colors, exactly as spelled in the spreadsheet
+# card colors, spelled the exact same way as in the spreadsheet
 BROWN = "Brown"
 GREY = "Grey"
 BLUE = "Blue"
@@ -23,41 +23,41 @@ GREEN = "Green"
 RED = "Red"
 PURPLE = "Purple"
 
-# Science symbols on the wire ("ANY" = player's choice / wildcard)
+# science symbols sent over the wire ("ANY" means player's choice / wildcard)
 COMPASS = "COMPASS"
 TABLET = "TABLET"
 GEAR = "GEAR"
 SCIENCE_ANY = "ANY"
 SCIENCE_SYMBOLS = (COMPASS, TABLET, GEAR)
 
-# Scopes used by per_count effects and neighbor lookups
+# scopes used for per_count effects and checking neighbors
 LEFT = "LEFT"
 RIGHT = "RIGHT"
 SELF = "SELF"
 
-# Wonder boards are played on side A only (RFC Decision 8)
+# we only play wonder boards on side A
 BOARD_SIDE = "A"
 
 
 @lru_cache(maxsize=1)
 def _load():
-    """Read cards.json once."""
+    """loads cards.json just once and caches it."""
     with open(CARDS_PATH, "r", encoding="utf-8") as handle:
         return json.load(handle)
 
 
 def load_cards():
-    """Return {card_id: card info}. card_id is the exact spreadsheet name."""
+    """returns {card_id: card info}, where card_id matches the exact name in the spreadsheet."""
     return _load()["cards"]
 
 
 def load_boards():
-    """Return {board name: {"A": {start, stages}, "B": {...}}}."""
+    """returns {board name: {"A": {start, stages}, "B": {...}}}."""
     return _load()["boards"]
 
 
 def load_decks():
-    """Return {age: [(card_id, count_for_each_k)]} in spreadsheet order (Decision 12)."""
+    """returns {age: [(card_id, count_for_each_k)]} keeping the spreadsheet's original order."""
     decks = _load()["decks"]
     return {int(age): [(row["card"], {int(k): n for k, n in row["counts"].items()})
                        for row in rows]
@@ -65,22 +65,22 @@ def load_decks():
 
 
 def guild_names():
-    """Return the ten guild card_ids in spreadsheet order."""
+    """returns the ten guild card_ids in the same order as the spreadsheet."""
     return list(_load()["guilds"])
 
 
 def board_names():
-    """Return the seven wonder board names in spreadsheet order."""
+    """returns the seven wonder board names in spreadsheet order."""
     return list(load_boards().keys())
 
 
 def get_card(card_id):
-    """Return the card info for card_id, or None if it does not exist."""
+    """grabs the card info for card_id, or returns None if it's not found."""
     return load_cards().get(card_id) if isinstance(card_id, str) else None
 
 
 def board_side(name, side):
-    """Return {start, stages} for one side of one board."""
+    """returns {start, stages} for a specific side of a given board."""
     return load_boards()[name][side]
 
 
